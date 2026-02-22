@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RampaTrack - Multi Voo</title>
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <!-- Fonte Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        .font-mono { font-family: 'JetBrains Mono', monospace; }
+
+        .fade-in { animation: fadeIn 0.2s ease-in-out; }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .scrollbar-hide::-webkit-scrollbar {
+            display: none;
+        }
+        .scrollbar-hide {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+    </style>
+</head>
+<body class="bg-slate-100 pb-20 select-none">
+
+    <!-- Topo Fixo: Relógio -->
+    <div class="sticky top-0 z-20 bg-slate-900 text-white shadow-lg rounded-b-xl">
+        <div class="p-3 flex flex-col items-center justify-center">
+            <div class="text-[10px] text-slate-400 font-medium tracking-widest uppercase mb-1">Hora Atual (Local)</div>
+            <div class="text-4xl font-bold tracking-tighter flex items-center gap-3">
+                <i data-lucide="clock" class="text-blue-400 w-6 h-6 animate-pulse"></i>
+                <span id="clock-display">00:00</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Container de Abas (Sticky logo abaixo do header) -->
+    <div class="sticky top-[88px] z-10 bg-slate-100 pt-2 pb-1 px-2 shadow-sm">
+        <div class="flex items-center gap-2 overflow-x-auto scrollbar-hide pb-1" id="tabs-container">
+            <!-- As abas serão geradas aqui via JS -->
+        </div>
+    </div>
+
+    <div class="max-w-md mx-auto p-4 space-y-4">
+
+        <!-- Bloco Otimizado: Voo e Seleção de Cia Aérea (Lado a Lado) -->
+        <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200">
+            <div class="flex items-start gap-4">
+
+                <!-- Input Voo -->
+                <div class="w-1/3">
+                    <div class="flex justify-between items-center mb-1">
+                        <label class="block text-[10px] font-bold text-slate-500 uppercase">Voo</label>
+                        <span class="text-[10px] text-slate-400" id="tab-id-display">ID: --</span>
+                    </div>
+                    <input
+                        type="text"
+                        id="flight-number"
+                        placeholder="Ex: 1234"
+                        oninput="updateFlightNumber(this.value)"
+                        class="w-full text-base p-1.5 border-b-2 border-slate-200 focus:border-blue-500 outline-none transition-colors uppercase"
+                    >
+                </div>
+
+                <!-- Seleção de Cia Aérea -->
+                <div class="flex-1">
+                    <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Companhia</label>
+                    <div class="grid grid-cols-3 gap-1.5">
+                        <button type="button" onclick="selectAirline('AZUL')" id="btn-azul" class="airline-btn py-2 rounded-lg text-xs font-bold transition-all transform active:scale-95 flex items-center justify-center bg-slate-100 text-slate-600 hover:bg-slate-200">
+                            AZUL
+                        </button>
+                        <button type="button" onclick="selectAirline('GOL')" id="btn-gol" class="airline-btn py-2 rounded-lg text-xs font-bold transition-all transform active:scale-95 flex items-center justify-center bg-slate-100 text-slate-600 hover:bg-slate-200">
+                            GOL
+                        </button>
+                        <button type="button" onclick="selectAirline('LATAM')" id="btn-latam" class="airline-btn py-2 rounded-lg text-xs font-bold transition-all transform active:scale-95 flex items-center justify-center bg-slate-100 text-slate-600 hover:bg-slate-200">
+                            LATAM
+                        </button>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+
+        <!-- Lista de Ações -->
+        <div id="actions-list" class="space-y-3">
+            <!-- Os itens serão gerados via JS -->
+        </div>
+
+        <!-- Container de Porões Dinâmicos -->
+        <div id="poroes-container" class="fade-in">
+            <!-- Porões renderizados via JS -->
+        </div>
+
+        <!-- Observações de Atendimento -->
+        <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 fade-in">
+            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-2 flex items-center gap-1">
+                <i data-lucide="message-square" class="w-3 h-3"></i>
+                Observações de atendimento
+            </label>
+            <textarea
+                id="observacoes-text"
+                rows="3"
+                placeholder="Adicione observações relevantes ao atendimento..."
+                oninput="updateObservacoes(this.value)"
+                class="w-full text-sm p-2 border border-slate-200 rounded-md focus:border-blue-500 outline-none transition-colors resize-y bg-slate-50"
+            ></textarea>
+        </div>
+
+        <!-- Botões de Ação Final -->
+        <div class="pt-2 space-y-3">
+            <button type="button" onclick="showSummaryModal()" id="btn-generate" class="w-full py-4 rounded-xl font-bold text-lg shadow-lg transform active:scale-95 transition-all flex items-center justify-center gap-2 bg-slate-300 text-slate-500 cursor-not-allowed" disabled>
+                <i data-lucide="file-text" class="w-6 h-6"></i>
+                GERAR RESUMO
+            </button>
+
+            <button type="button" onclick="closeCurrentFlight()" class="w-full py-3 text-red-500 font-medium hover:text-red-700 hover:bg-red-50 transition-colors flex items-center justify-center gap-2 text-sm bg-white border border-red-100 rounded-lg shadow-sm">
+                <i data-lucide="trash-2" class="w-4 h-4"></i>
+                Fechar/Excluir este Atendimento
+            </button>
+        </div>
+
+        <!-- Rodapé -->
+        <div class="text-center mt-6 pb-2">
+            <p class="text-xs text-slate-400 font-medium flex items-center justify-center gap-1">
+                criado por <span class="text-slate-500 font-bold">@m4rkus</span>
+            </p>
+        </div>
+
+    </div>
+
+    <!-- Modal de Resumo -->
+    <div id="summary-modal" class="hidden fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-end sm:items-center justify-center p-4 fade-in">
+        <div class="bg-white w-full max-w-md rounded-t-2xl sm:rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+            <div class="p-4 bg-slate-100 border-b border-slate-200 flex justify-between items-center">
+                <h3 class="font-bold text-lg text-slate-800 flex items-center gap-2">
+                    <i data-lucide="file-text" class="text-blue-600 w-5 h-5"></i>
+                    Resumo Final
+                </h3>
+                <button onclick="closeSummaryModal()" class="text-slate-400 hover:text-slate-600">Fechar</button>
+            </div>
+
+            <div class="p-6 bg-slate-50 overflow-y-auto">
+                <pre id="summary-text" class="whitespace-pre-wrap font-mono text-sm bg-white p-4 border border-slate-200 rounded-lg text-slate-700 shadow-sm"></pre>
+            </div>
+
+            <div class="p-4 bg-white border-t border-slate-200 grid grid-cols-2 gap-3">
+                <button onclick="copyToClipboard()" class="flex items-center justify-center gap-2 bg-slate-800 text-white py-3 rounded-lg font-bold active:scale-95 transition-transform">
+                    <i data-lucide="copy" class="w-5 h-5"></i>
+                    Copiar
+                </button>
+                <button onclick="shareWhatsApp()" class="flex items-center justify-center gap-2 bg-green-500 text-white py-3 rounded-lg font-bold active:scale-95 transition-transform">
+                    <i data-lucide="share-2" class="w-5 h-5"></i>
+                    WhatsApp
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- Configurações ---
+        const fields = [
+            { key: 'pouso', label: 'POUSO' },
+            { key: 'calco', label: 'CALÇO' },
+            { key: 'limpeza', label: 'LIMPEZA' },
+            { key: 'porao', label: 'PORÃO' },
+            { key: 'posicionamento', label: 'POSICIONAMENTO' },
+            { key: 'push', label: 'PUSH' },
+            { key: 'decolagem', label: 'DECOLAGEM' }
+        ];
+
+        const POROES_CONFIG = {
+            'AZUL': ['1', '2'],
+            'GOL': ['A', 'B', 'C', 'D', 'E', 'F'],
+            'LATAM': ['11', '12', '13', '31', '32', '41', '42', '51', '52', '53']
+        };
+
+        // --- Estado Global ---
+        let flights = [];
+        let currentFlightId = null;
+
+        // --- Inicialização ---
+        document.addEventListener('DOMContentLoaded', () => {
+            addNewFlight();
+            setInterval(updateClock, 1000);
+            updateClock();
+        });
+
+        // --- Gerenciamento de Dados (Factory) ---
+        function createFlightObject() {
+            const uniqueId = Date.now().toString(36) + Math.random().toString(36).substr(2, 5);
+            return {
+                id: uniqueId,
+                flightNumber: '',
+                airline: null,
+                times: {
+                    pouso: null,
+                    calco: null,
+                    limpeza: null,
+                    porao: null,
+                    posicionamento: null,
+                    push: null,
+                    decolagem: null
+                },
+                poroes: {}, // Armazena dados dos porões deste voo
+                observacoes: '' // Armazena as observações de atendimento
+            };
+        }
+
+        // --- Lógica de Abas e Voos ---
+        function addNewFlight() {
+            const newFlight = createFlightObject();
+            flights.push(newFlight);
+            switchTab(newFlight.id);
+        }
+
+        function switchTab(id) {
+            const exists = flights.find(f => f.id === id);
+            if (!exists && flights.length > 0) {
+                currentFlightId = flights[0].id;
+            } else {
+                currentFlightId = id;
+            }
+
+            renderTabs();
+            renderCurrentFlightUI();
+        }
+
+        function closeCurrentFlight() {
+            const index = flights.findIndex(f => f.id === currentFlightId);
+
+            if (index === -1) return;
+
+            if (flights.length === 1) {
+                if(confirm('Este é o único atendimento aberto. Deseja limpar os dados e reiniciar?')) {
+                    const newFlight = createFlightObject();
+                    flights[0] = newFlight;
+                    switchTab(newFlight.id);
+                }
+                return;
+            }
+
+            const flightNum = flights[index].flightNumber || 'sem número';
+            if(confirm(`Tem certeza que deseja EXCLUIR o atendimento do Voo ${flightNum}?`)) {
+                flights.splice(index, 1);
+
+                let newIndexToFocus = index;
+                if (newIndexToFocus >= flights.length) {
+                    newIndexToFocus = flights.length - 1;
+                }
+
+                if (flights[newIndexToFocus]) {
+                    switchTab(flights[newIndexToFocus].id);
+                }
+            }
+        }
+
+        // --- Renderização ---
+        function renderTabs() {
+            const container = document.getElementById('tabs-container');
+            container.innerHTML = '';
+
+            flights.forEach((flight, index) => {
+                const isActive = flight.id === currentFlightId;
+                const displayName = flight.flightNumber ? flight.flightNumber.toUpperCase() : `Voo ${index + 1}`;
+
+                const btn = document.createElement('button');
+                btn.onclick = function() { switchTab(flight.id); };
+                btn.className = `whitespace-nowrap px-4 py-2 rounded-full text-sm font-bold transition-all flex items-center gap-2 border ${
+                    isActive
+                    ? 'bg-slate-800 text-white border-slate-800 shadow-md'
+                    : 'bg-white text-slate-500 border-slate-200 hover:bg-slate-50'
+                }`;
+
+                const hasData = flight.airline || Object.values(flight.times).some(t => t !== null);
+                const statusDot = hasData ? `<span class="w-2 h-2 rounded-full ${isActive ? 'bg-green-400' : 'bg-green-500'}"></span>` : '';
+
+                btn.innerHTML = `<i data-lucide="plane" class="w-3 h-3"></i> ${displayName} ${statusDot}`;
+                container.appendChild(btn);
+            });
+
+            const addBtn = document.createElement('button');
+            addBtn.onclick = addNewFlight;
+            addBtn.className = "whitespace-nowrap px-3 py-2 rounded-full bg-blue-100 text-blue-600 border border-blue-200 hover:bg-blue-200 transition-colors flex items-center justify-center";
+            addBtn.innerHTML = `<i data-lucide="plus" class="w-4 h-4"></i>`;
+            container.appendChild(addBtn);
+
+            lucide.createIcons();
+        }
+
+        function renderCurrentFlightUI() {
+            const flight = flights.find(f => f.id === currentFlightId);
+            if (!flight) return;
+
+            document.getElementById('flight-number').value = flight.flightNumber;
+            document.getElementById('tab-id-display').innerText = `ID: ${flight.id.slice(-4)}`;
+            document.getElementById('observacoes-text').value = flight.observacoes || '';
+
+            updateAirlineButtons(flight.airline);
+            renderActionList(flight);
+            renderPoroes(flight);
+            checkGenerateButton(flight);
+        }
+
+        function renderActionList(flight) {
+            const container = document.getElementById('actions-list');
+            container.innerHTML = '';
+
+            fields.forEach(field => {
+                const time = flight.times[field.key];
+                const hasTime = time !== null;
+
+                const itemDiv = document.createElement('div');
+                itemDiv.className = `p-4 rounded-xl border shadow-sm transition-all duration-300 flex items-center justify-between ${hasTime ? 'bg-green-50 border-green-200' : 'bg-white border-slate-200'}`;
+
+                const leftDiv = document.createElement('div');
+                leftDiv.className = 'flex flex-col';
+                leftDiv.innerHTML = `
+                    <span class="text-sm font-bold uppercase tracking-wider ${hasTime ? 'text-green-800' : 'text-slate-600'}">${field.label}</span>
+                    ${hasTime ? `<span class="text-xs text-green-600 font-medium flex items-center gap-1 mt-1"><i data-lucide="check-circle" class="w-3 h-3"></i> Registrado</span>` : ''}
+                `;
+
+                const rightDiv = document.createElement('div');
+                if (hasTime) {
+                    rightDiv.className = 'flex items-center gap-3';
+                    rightDiv.innerHTML = `
+                        <span class="text-3xl font-mono font-bold text-slate-800 tracking-tight">${time}</span>
+                        <button type="button" onclick="clearTime('${field.key}')" class="p-2 text-red-400 hover:text-red-600 hover:bg-red-50 rounded-full transition-colors">
+                            <i data-lucide="trash-2" class="w-5 h-5"></i>
+                        </button>
+                    `;
+                } else {
+                    rightDiv.innerHTML = `
+                        <button type="button" onclick="registerTime('${field.key}')" class="bg-slate-800 hover:bg-slate-700 active:bg-slate-900 text-white px-5 py-2.5 rounded-lg font-semibold shadow-sm active:scale-95 transition-all flex items-center gap-2 text-sm">
+                            <i data-lucide="clock" class="w-4 h-4"></i> REGISTRAR
+                        </button>
+                    `;
+                }
+
+                itemDiv.appendChild(leftDiv);
+                itemDiv.appendChild(rightDiv);
+                container.appendChild(itemDiv);
+            });
+            lucide.createIcons();
+        }
+
+        // Renderiza os campos dinâmicos de porão de acordo com a Cia
+        function renderPoroes(flight) {
+            const container = document.getElementById('poroes-container');
+            container.innerHTML = '';
+
+            if (!flight.airline) return;
+
+            const poroesList = POROES_CONFIG[flight.airline];
+            if (!poroesList || poroesList.length === 0) return;
+
+            const title = document.createElement('h4');
+            title.className = 'text-xs font-bold text-slate-500 uppercase mt-4 mb-2 px-1 flex items-center gap-1';
+            title.innerHTML = '<i data-lucide="box" class="w-3 h-3"></i> Dados de Porão';
+
+            // Define colunas dinamicamente baseado na quantidade
+            const colsClass = poroesList.length > 6 ? 'grid-cols-4' : 'grid-cols-3';
+
+            const grid = document.createElement('div');
+            grid.className = `grid ${colsClass} gap-2 bg-white p-3 rounded-xl shadow-sm border border-slate-200`;
+
+            poroesList.forEach(p => {
+                const wrapper = document.createElement('div');
+                const val = flight.poroes[p] || '';
+                wrapper.innerHTML = `
+                    <label class="block text-[10px] font-bold text-slate-400 mb-1">Porão ${p}</label>
+                    <input type="text"
+                        oninput="updatePoraoValue('${p}', this.value)"
+                        value="${val}"
+                        class="w-full p-2 border border-slate-200 rounded-md text-sm focus:border-blue-500 outline-none uppercase bg-slate-50"
+                        placeholder="--"
+                    >
+                `;
+                grid.appendChild(wrapper);
+            });
+
+            container.appendChild(title);
+            container.appendChild(grid);
+            lucide.createIcons();
+        }
+
+        function updateAirlineButtons(selectedAirline) {
+            ['azul', 'gol', 'latam'].forEach(key => {
+                const btn = document.getElementById(`btn-${key}`);
+                const airlineName = key.toUpperCase();
+                let baseClass = 'airline-btn py-2 rounded-lg text-xs font-bold transition-all transform active:scale-95 flex items-center justify-center';
+
+                if (selectedAirline === airlineName) {
+                    if (airlineName === 'AZUL') baseClass += ' bg-blue-500 text-white shadow-md ring-2 ring-blue-300';
+                    if (airlineName === 'GOL') baseClass += ' bg-orange-500 text-white shadow-md ring-2 ring-orange-300';
+                    if (airlineName === 'LATAM') baseClass += ' bg-indigo-900 text-white shadow-md ring-2 ring-indigo-400';
+                } else {
+                    baseClass += ' bg-slate-100 text-slate-600 hover:bg-slate-200';
+                }
+                btn.className = baseClass;
+            });
+        }
+
+        // --- Ações ---
+        function updateFlightNumber(value) {
+            const flight = flights.find(f => f.id === currentFlightId);
+            if (flight) {
+                flight.flightNumber = value;
+                renderTabs();
+            }
+        }
+
+        function selectAirline(airline) {
+            const flight = flights.find(f => f.id === currentFlightId);
+            if (flight) {
+                flight.airline = airline;
+                updateAirlineButtons(airline);
+                renderPoroes(flight); // Atualiza aba de porões
+                checkGenerateButton(flight);
+                renderTabs();
+            }
+        }
+
+        function registerTime(key) {
+            const flight = flights.find(f => f.id === currentFlightId);
+            if (flight) {
+                flight.times[key] = getFormattedTime();
+                renderActionList(flight);
+                checkGenerateButton(flight);
+                renderTabs();
+            }
+        }
+
+        function clearTime(key) {
+            const flight = flights.find(f => f.id === currentFlightId);
+            if (flight) {
+                flight.times[key] = null;
+                renderActionList(flight);
+                checkGenerateButton(flight);
+                renderTabs();
+            }
+        }
+
+        function updatePoraoValue(poraoId, value) {
+            const flight = flights.find(f => f.id === currentFlightId);
+            if (flight) {
+                flight.poroes[poraoId] = value;
+            }
+        }
+
+        function updateObservacoes(value) {
+            const flight = flights.find(f => f.id === currentFlightId);
+            if (flight) {
+                flight.observacoes = value;
+            }
+        }
+
+        function checkGenerateButton(flight) {
+            const hasTime = Object.values(flight.times).some(t => t !== null);
+            const btn = document.getElementById('btn-generate');
+            if (flight.airline || hasTime) {
+                btn.disabled = false;
+                btn.className = "w-full py-4 rounded-xl font-bold text-lg shadow-lg transform active:scale-95 transition-all flex items-center justify-center gap-2 bg-blue-600 text-white hover:bg-blue-700";
+            } else {
+                btn.disabled = true;
+                btn.className = "w-full py-4 rounded-xl font-bold text-lg shadow-lg transform active:scale-95 transition-all flex items-center justify-center gap-2 bg-slate-300 text-slate-500 cursor-not-allowed";
+            }
+        }
+
+        // --- Utilitários ---
+        function updateClock() {
+            const now = new Date();
+            document.getElementById('clock-display').innerText = now.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+        }
+
+        function getFormattedTime() {
+            return new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+        }
+
+        // --- Resumo e Exportação ---
+        function generateSummaryText() {
+            const flight = flights.find(f => f.id === currentFlightId);
+            if (!flight) return '';
+
+            let text = `✈️ *RESUMO DE ATENDIMENTO*\n`;
+            text += `📅 Data: ${new Date().toLocaleDateString('pt-BR')}\n`;
+            text += `🏢 Cia: ${flight.airline || 'Não informada'}\n`;
+            if (flight.flightNumber) text += `🔢 Voo: ${flight.flightNumber.toUpperCase()}\n`;
+            text += `--------------------------\n`;
+
+            fields.forEach(field => {
+                text += `• ${field.label}: ${flight.times[field.key] || '--:--'}\n`;
+            });
+            text += `--------------------------\n`;
+
+            // Adicionando os Porões no Resumo
+            if (flight.airline && POROES_CONFIG[flight.airline]) {
+                const poroesAtivos = POROES_CONFIG[flight.airline];
+                const temPoraoPreenchido = poroesAtivos.some(p => flight.poroes[p] && flight.poroes[p].trim() !== '');
+
+                if (temPoraoPreenchido) {
+                    text += `📦 *DADOS DOS PORÕES*\n`;
+                    poroesAtivos.forEach(p => {
+                        if (flight.poroes[p] && flight.poroes[p].trim() !== '') {
+                            text += `• Porão ${p}: ${flight.poroes[p].toUpperCase()}\n`;
+                        }
+                    });
+                    text += `--------------------------\n`;
+                }
+            }
+
+            if (flight.observacoes && flight.observacoes.trim() !== '') {
+                text += `📝 *OBSERVAÇÕES*\n`;
+                text += `${flight.observacoes.trim()}\n`;
+                text += `--------------------------\n`;
+            }
+
+            text += `Gerado às ${getFormattedTime()}`;
+            return text;
+        }
+
+        function showSummaryModal() {
+            document.getElementById('summary-text').innerText = generateSummaryText();
+            document.getElementById('summary-modal').classList.remove('hidden');
+        }
+
+        function closeSummaryModal() {
+            document.getElementById('summary-modal').classList.add('hidden');
+        }
+
+        function copyToClipboard() {
+            navigator.clipboard.writeText(generateSummaryText()).then(() => alert('Resumo copiado!'));
+        }
+
+        function shareWhatsApp() {
+            window.open(`https://wa.me/?text=${encodeURIComponent(generateSummaryText())}`, '_blank');
+        }
+    </script>
+</body>
+</html>
